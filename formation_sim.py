@@ -317,7 +317,7 @@ animation = FuncAnimation(
         frame_skip
     ),
     interval=dt * frame_skip * 1000,
-    blit=True
+    blit=False
 )
 
 plt.show()
