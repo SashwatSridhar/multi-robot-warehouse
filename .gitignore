@@ -1,4 +1,16 @@
+# Python
 __pycache__/
 *.pyc
 .venv/
+
+# VS Code
 .vscode/
+
+# ROS 2 generated files
+build/
+install/
+log/
+
+# OS
+.DS_Store
+Thumbs.db
