@@ -1,62 +1,2332 @@
 <?xml version="1.0"?>
+<!--
+  Warehouse pallet-transfer world (Gazebo Harmonic, SDF 1.9).
+
+  Floor top surface is z = 0. World origin is the south-west part of the floor:
+  floor spans x -3..17, y -2..12.
+
+  ZONES (floor paint, visual only)
+    blue   packing / pickup     centre ( 2, 4)  x -0.2..4.2   y 0.8..7.2
+    green  shipping             centre (12, 4)  x  9.8..14.2  y 0.8..7.2
+    orange pallet storage /     x 10..16        y 8..11   (R3 starts at (12, 9))
+           replenishment
+
+  ROUTES KEPT CLEAR (nothing static within 1.2 m of a pallet or 1.4 m of a robot):
+    R1/R2 team : y 1.4..6.6 between x 2 and 12
+    R3         : y = 9 from x = 12 to x = 3, then to (2, 4)
+
+  Racks only stand against the walls, 2.7 m bays, models/warehouse_rack.
+  Pallets are models/full_pallet and models/empty_pallet; their poses are driven
+  by pallet_transport_node (Gazebo set_pose service). Do not rename them without
+  changing config/controller.yaml.
+-->
 <sdf version="1.9">
   <world name="warehouse">
 
-    <physics name="warehouse_physics" type="ignored">
+    <physics name="1ms" type="ignored">
       <max_step_size>0.001</max_step_size>
       <real_time_factor>1.0</real_time_factor>
     </physics>
 
-    <plugin
-      filename="gz-sim-physics-system"
-      name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
 
-    <plugin
-      filename="gz-sim-user-commands-system"
-      name="gz::sim::systems::UserCommands"/>
-
-    <plugin
-      filename="gz-sim-scene-broadcaster-system"
-      name="gz::sim::systems::SceneBroadcaster"/>
+    <scene>
+      <ambient>0.55 0.55 0.55 1</ambient>
+      <background>0.72 0.78 0.86 1</background>
+      <shadows>true</shadows>
+    </scene>
 
     <light type="directional" name="sun">
       <cast_shadows>true</cast_shadows>
-      <pose>0 0 10 0 0 0</pose>
-      <diffuse>0.8 0.8 0.8 1</diffuse>
-      <specular>0.2 0.2 0.2 1</specular>
-      <direction>-0.5 0.1 -0.9</direction>
+      <pose>0 0 12 0 0 0</pose>
+      <diffuse>0.85 0.85 0.82 1</diffuse>
+      <specular>0.15 0.15 0.15 1</specular>
+      <direction>-0.35 0.25 -1.0</direction>
+    </light>
+    <light type="directional" name="fill">
+      <cast_shadows>false</cast_shadows>
+      <pose>0 0 12 0 0 0</pose>
+      <diffuse>0.30 0.30 0.34 1</diffuse>
+      <specular>0 0 0 1</specular>
+      <direction>0.4 -0.3 -1.0</direction>
     </light>
 
+    <!-- Floor: concrete slab, top surface at z = 0 -->
     <model name="warehouse_floor">
       <static>true</static>
-
       <pose>7 5 -0.05 0 0 0</pose>
-
-      <link name="floor_link">
-
+      <link name="link">
         <collision name="collision">
-          <geometry>
-            <box>
-              <size>20 14 0.1</size>
-            </box>
-          </geometry>
+          <geometry><box><size>20 14 0.1</size></box></geometry>
         </collision>
-
         <visual name="visual">
-          <geometry>
-            <box>
-              <size>20 14 0.1</size>
-            </box>
-          </geometry>
-
-          <material>
-            <ambient>0.7 0.7 0.7 1</ambient>
-            <diffuse>0.7 0.7 0.7 1</diffuse>
-          </material>
+          <geometry><box><size>20 14 0.1</size></box></geometry>
+          <material><ambient>0.60 0.60 0.62 1</ambient><diffuse>0.60 0.60 0.62 1</diffuse>
+            <specular>0.05 0.05 0.05 1</specular></material>
         </visual>
-
       </link>
     </model>
+
+    <!-- Perimeter walls (inner faces at x = -2.8 / 16.8, y = -1.8 / 11.8) -->
+    <model name="wall_south">
+      <static>true</static>
+      <pose>0 0 0 0 0 0</pose>
+      <link name="link">
+      <visual name="wall">
+        <pose>7 -1.9 1.75 0 0 0</pose>
+        <geometry><box><size>20 0.2 3.5</size></box></geometry>
+        <material><ambient>0.88 0.88 0.84 1</ambient><diffuse>0.88 0.88 0.84 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <collision name="wall_col">
+        <pose>7 -1.9 1.75 0 0 0</pose>
+        <geometry><box><size>20 0.2 3.5</size></box></geometry>
+      </collision>
+      </link>
+    </model>
+    <model name="wall_north">
+      <static>true</static>
+      <pose>0 0 0 0 0 0</pose>
+      <link name="link">
+      <visual name="wall">
+        <pose>7 11.9 1.75 0 0 0</pose>
+        <geometry><box><size>20 0.2 3.5</size></box></geometry>
+        <material><ambient>0.88 0.88 0.84 1</ambient><diffuse>0.88 0.88 0.84 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <collision name="wall_col">
+        <pose>7 11.9 1.75 0 0 0</pose>
+        <geometry><box><size>20 0.2 3.5</size></box></geometry>
+      </collision>
+      </link>
+    </model>
+    <model name="wall_west">
+      <static>true</static>
+      <pose>0 0 0 0 0 0</pose>
+      <link name="link">
+      <visual name="wall">
+        <pose>-2.9 5 1.75 0 0 0</pose>
+        <geometry><box><size>0.2 13.6 3.5</size></box></geometry>
+        <material><ambient>0.88 0.88 0.84 1</ambient><diffuse>0.88 0.88 0.84 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <collision name="wall_col">
+        <pose>-2.9 5 1.75 0 0 0</pose>
+        <geometry><box><size>0.2 13.6 3.5</size></box></geometry>
+      </collision>
+      </link>
+    </model>
+    <model name="wall_east">
+      <static>true</static>
+      <pose>0 0 0 0 0 0</pose>
+      <link name="link">
+      <visual name="wall">
+        <pose>16.9 5 1.75 0 0 0</pose>
+        <geometry><box><size>0.2 13.6 3.5</size></box></geometry>
+        <material><ambient>0.88 0.88 0.84 1</ambient><diffuse>0.88 0.88 0.84 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <collision name="wall_col">
+        <pose>16.9 5 1.75 0 0 0</pose>
+        <geometry><box><size>0.2 13.6 3.5</size></box></geometry>
+      </collision>
+      </link>
+    </model>
+
+    <!-- Zone paint (visual only, 4-6 mm thick) -->
+    <model name="zone_packing">
+      <static>true</static>
+      <pose>0 0 0 0 0 0</pose>
+      <link name="link">
+      <visual name="p_fill">
+        <pose>2 4 0.002 0 0 0</pose>
+        <geometry><box><size>4.4 6.4 0.004</size></box></geometry>
+        <material><ambient>0.6 0.74 0.95 1</ambient><diffuse>0.6 0.74 0.95 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="p_n">
+        <pose>2 7.14 0.003 0 0 0</pose>
+        <geometry><box><size>4.4 0.12 0.006</size></box></geometry>
+        <material><ambient>0.1 0.3 0.8 1</ambient><diffuse>0.1 0.3 0.8 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="p_s">
+        <pose>2 0.86 0.003 0 0 0</pose>
+        <geometry><box><size>4.4 0.12 0.006</size></box></geometry>
+        <material><ambient>0.1 0.3 0.8 1</ambient><diffuse>0.1 0.3 0.8 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="p_e">
+        <pose>4.14 4 0.003 0 0 0</pose>
+        <geometry><box><size>0.12 6.16 0.006</size></box></geometry>
+        <material><ambient>0.1 0.3 0.8 1</ambient><diffuse>0.1 0.3 0.8 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="p_w">
+        <pose>-0.14 4 0.003 0 0 0</pose>
+        <geometry><box><size>0.12 6.16 0.006</size></box></geometry>
+        <material><ambient>0.1 0.3 0.8 1</ambient><diffuse>0.1 0.3 0.8 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      </link>
+    </model>
+    <model name="zone_shipping">
+      <static>true</static>
+      <pose>0 0 0 0 0 0</pose>
+      <link name="link">
+      <visual name="s_fill">
+        <pose>12 4 0.002 0 0 0</pose>
+        <geometry><box><size>4.4 6.4 0.004</size></box></geometry>
+        <material><ambient>0.62 0.86 0.64 1</ambient><diffuse>0.62 0.86 0.64 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="s_n">
+        <pose>12 7.14 0.003 0 0 0</pose>
+        <geometry><box><size>4.4 0.12 0.006</size></box></geometry>
+        <material><ambient>0.1 0.6 0.2 1</ambient><diffuse>0.1 0.6 0.2 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="s_s">
+        <pose>12 0.86 0.003 0 0 0</pose>
+        <geometry><box><size>4.4 0.12 0.006</size></box></geometry>
+        <material><ambient>0.1 0.6 0.2 1</ambient><diffuse>0.1 0.6 0.2 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="s_e">
+        <pose>14.14 4 0.003 0 0 0</pose>
+        <geometry><box><size>0.12 6.16 0.006</size></box></geometry>
+        <material><ambient>0.1 0.6 0.2 1</ambient><diffuse>0.1 0.6 0.2 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="s_w">
+        <pose>9.86 4 0.003 0 0 0</pose>
+        <geometry><box><size>0.12 6.16 0.006</size></box></geometry>
+        <material><ambient>0.1 0.6 0.2 1</ambient><diffuse>0.1 0.6 0.2 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      </link>
+    </model>
+    <model name="zone_replenishment">
+      <static>true</static>
+      <pose>0 0 0 0 0 0</pose>
+      <link name="link">
+      <visual name="r_fill">
+        <pose>13 9.5 0.002 0 0 0</pose>
+        <geometry><box><size>6 3 0.004</size></box></geometry>
+        <material><ambient>0.98 0.84 0.55 1</ambient><diffuse>0.98 0.84 0.55 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="r_n">
+        <pose>13 10.94 0.003 0 0 0</pose>
+        <geometry><box><size>6 0.12 0.006</size></box></geometry>
+        <material><ambient>0.92 0.5 0.05 1</ambient><diffuse>0.92 0.5 0.05 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="r_s">
+        <pose>13 8.06 0.003 0 0 0</pose>
+        <geometry><box><size>6 0.12 0.006</size></box></geometry>
+        <material><ambient>0.92 0.5 0.05 1</ambient><diffuse>0.92 0.5 0.05 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="r_e">
+        <pose>15.94 9.5 0.003 0 0 0</pose>
+        <geometry><box><size>0.12 2.76 0.006</size></box></geometry>
+        <material><ambient>0.92 0.5 0.05 1</ambient><diffuse>0.92 0.5 0.05 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="r_w">
+        <pose>10.06 9.5 0.003 0 0 0</pose>
+        <geometry><box><size>0.12 2.76 0.006</size></box></geometry>
+        <material><ambient>0.92 0.5 0.05 1</ambient><diffuse>0.92 0.5 0.05 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      </link>
+    </model>
+    <model name="lane_markings">
+      <static>true</static>
+      <pose>0 0 0 0 0 0</pose>
+      <link name="link">
+      <visual name="r3_lane_s">
+        <pose>6.5 8 0.003 0 0 0</pose>
+        <geometry><box><size>7 0.1 0.006</size></box></geometry>
+        <material><ambient>0.95 0.8 0.05 1</ambient><diffuse>0.95 0.8 0.05 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="r3_lane_n">
+        <pose>6.5 10 0.003 0 0 0</pose>
+        <geometry><box><size>7 0.1 0.006</size></box></geometry>
+        <material><ambient>0.95 0.8 0.05 1</ambient><diffuse>0.95 0.8 0.05 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="team_lane_s">
+        <pose>7 1.4 0.003 0 0 0</pose>
+        <geometry><box><size>5.6 0.1 0.006</size></box></geometry>
+        <material><ambient>0.95 0.8 0.05 1</ambient><diffuse>0.95 0.8 0.05 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="team_lane_n">
+        <pose>7 6.6 0.003 0 0 0</pose>
+        <geometry><box><size>5.6 0.1 0.006</size></box></geometry>
+        <material><ambient>0.95 0.8 0.05 1</ambient><diffuse>0.95 0.8 0.05 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      </link>
+    </model>
+
+    <!-- Shipping dock doors on the east wall -->
+    <model name="dock_doors">
+      <static>true</static>
+      <pose>0 0 0 0 0 0</pose>
+      <link name="link">
+      <visual name="door_0">
+        <pose>16.75 2 1.2 0 0 0</pose>
+        <geometry><box><size>0.1 1.6 2.4</size></box></geometry>
+        <material><ambient>0.25 0.27 0.3 1</ambient><diffuse>0.25 0.27 0.3 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="bumper_0">
+        <pose>16.74 2 0.075 0 0 0</pose>
+        <geometry><box><size>0.12 1.7 0.15</size></box></geometry>
+        <material><ambient>0.95 0.8 0.05 1</ambient><diffuse>0.95 0.8 0.05 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="door_1">
+        <pose>16.75 4 1.2 0 0 0</pose>
+        <geometry><box><size>0.1 1.6 2.4</size></box></geometry>
+        <material><ambient>0.25 0.27 0.3 1</ambient><diffuse>0.25 0.27 0.3 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="bumper_1">
+        <pose>16.74 4 0.075 0 0 0</pose>
+        <geometry><box><size>0.12 1.7 0.15</size></box></geometry>
+        <material><ambient>0.95 0.8 0.05 1</ambient><diffuse>0.95 0.8 0.05 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="door_2">
+        <pose>16.75 6 1.2 0 0 0</pose>
+        <geometry><box><size>0.1 1.6 2.4</size></box></geometry>
+        <material><ambient>0.25 0.27 0.3 1</ambient><diffuse>0.25 0.27 0.3 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="bumper_2">
+        <pose>16.74 6 0.075 0 0 0</pose>
+        <geometry><box><size>0.12 1.7 0.15</size></box></geometry>
+        <material><ambient>0.95 0.8 0.05 1</ambient><diffuse>0.95 0.8 0.05 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      </link>
+    </model>
+
+    <!-- Zone signs (colour matches the floor paint) -->
+    <model name="zone_signs">
+      <static>true</static>
+      <pose>0 0 0 0 0 0</pose>
+      <link name="link">
+      <visual name="sign_packing">
+        <pose>-2.77 4.2 3.2 0 0 0</pose>
+        <geometry><box><size>0.06 2.6 0.55</size></box></geometry>
+        <material><ambient>0.1 0.3 0.8 1</ambient><diffuse>0.1 0.3 0.8 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="sign_shipping">
+        <pose>16.77 4 2.85 0 0 0</pose>
+        <geometry><box><size>0.06 2.6 0.55</size></box></geometry>
+        <material><ambient>0.1 0.6 0.2 1</ambient><diffuse>0.1 0.6 0.2 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="sign_replenishment">
+        <pose>13 11.77 2.8 0 0 0</pose>
+        <geometry><box><size>2.8 0.06 0.55</size></box></geometry>
+        <material><ambient>0.92 0.5 0.05 1</ambient><diffuse>0.92 0.5 0.05 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      </link>
+    </model>
+
+    <!-- Racking: only against walls (north row, south row, west column) -->
+    <include><name>rack_north_1</name><uri>model://warehouse_rack</uri><pose>-1.4 11.25 0 0 0 0</pose></include>
+    <include><name>rack_north_2</name><uri>model://warehouse_rack</uri><pose>1.4 11.25 0 0 0 0</pose></include>
+    <include><name>rack_north_3</name><uri>model://warehouse_rack</uri><pose>4.2 11.25 0 0 0 0</pose></include>
+    <include><name>rack_north_4</name><uri>model://warehouse_rack</uri><pose>7 11.25 0 0 0 0</pose></include>
+    <include><name>rack_south_1</name><uri>model://warehouse_rack</uri><pose>-1.4 -1.2 0 0 0 0</pose></include>
+    <include><name>rack_south_2</name><uri>model://warehouse_rack</uri><pose>1.4 -1.2 0 0 0 0</pose></include>
+    <include><name>rack_south_3</name><uri>model://warehouse_rack</uri><pose>4.2 -1.2 0 0 0 0</pose></include>
+    <include><name>rack_south_4</name><uri>model://warehouse_rack</uri><pose>7 -1.2 0 0 0 0</pose></include>
+    <include><name>rack_south_5</name><uri>model://warehouse_rack</uri><pose>9.8 -1.2 0 0 0 0</pose></include>
+    <include><name>rack_south_6</name><uri>model://warehouse_rack</uri><pose>12.6 -1.2 0 0 0 0</pose></include>
+    <include><name>rack_south_7</name><uri>model://warehouse_rack</uri><pose>15.4 -1.2 0 0 0 0</pose></include>
+    <include><name>rack_west_1</name><uri>model://warehouse_rack</uri><pose>-2.3 1.4 0 0 0 1.5708</pose></include>
+    <include><name>rack_west_2</name><uri>model://warehouse_rack</uri><pose>-2.3 4.2 0 0 0 1.5708</pose></include>
+    <include><name>rack_west_3</name><uri>model://warehouse_rack</uri><pose>-2.3 7 0 0 0 1.5708</pose></include>
+
+    <!-- Empty-pallet storage stacks (static) -->
+    <include><name>stock_a_1</name><uri>model://empty_pallet</uri><static>true</static><pose>15.2 8.9 0.008 0 0 1.5708</pose></include>
+    <include><name>stock_a_2</name><uri>model://empty_pallet</uri><static>true</static><pose>15.2 8.9 0.152 0 0 1.5708</pose></include>
+    <include><name>stock_a_3</name><uri>model://empty_pallet</uri><static>true</static><pose>15.2 8.9 0.296 0 0 1.5708</pose></include>
+    <include><name>stock_a_4</name><uri>model://empty_pallet</uri><static>true</static><pose>15.2 8.9 0.44 0 0 1.5708</pose></include>
+    <include><name>stock_a_5</name><uri>model://empty_pallet</uri><static>true</static><pose>15.2 8.9 0.584 0 0 1.5708</pose></include>
+    <include><name>stock_b_1</name><uri>model://empty_pallet</uri><static>true</static><pose>15.2 10.2 0.008 0 0 1.5708</pose></include>
+    <include><name>stock_b_2</name><uri>model://empty_pallet</uri><static>true</static><pose>15.2 10.2 0.152 0 0 1.5708</pose></include>
+    <include><name>stock_b_3</name><uri>model://empty_pallet</uri><static>true</static><pose>15.2 10.2 0.296 0 0 1.5708</pose></include>
+    <include><name>stock_b_4</name><uri>model://empty_pallet</uri><static>true</static><pose>15.2 10.2 0.44 0 0 1.5708</pose></include>
+    <include><name>stock_b_5</name><uri>model://empty_pallet</uri><static>true</static><pose>15.2 10.2 0.584 0 0 1.5708</pose></include>
+    <include><name>stock_c_1</name><uri>model://empty_pallet</uri><static>true</static><pose>14 10.6 0.008 0 0 0</pose></include>
+    <include><name>stock_c_2</name><uri>model://empty_pallet</uri><static>true</static><pose>14 10.6 0.152 0 0 0</pose></include>
+    <include><name>stock_c_3</name><uri>model://empty_pallet</uri><static>true</static><pose>14 10.6 0.296 0 0 0</pose></include>
+
+    <!-- Robot markers: R1 red, R2 purple, R3 magenta (disc under the robot + flag). Initial poses = spawn poses. -->
+    <model name="tag_robot1">
+      <static>false</static>
+      <pose>2 2 0 0 0 0</pose>
+      <link name="link">
+        <gravity>false</gravity>
+        <inertial><mass>1</mass><inertia><ixx>0.1</ixx><iyy>0.1</iyy><izz>0.1</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia></inertial>
+      <visual name="disc">
+        <pose>0 0 0.009 0 0 0</pose>
+        <geometry><cylinder><radius>0.36</radius><length>0.006</length></cylinder></geometry>
+        <material><ambient>0.85 0.1 0.1 1</ambient><diffuse>0.85 0.1 0.1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="mast">
+        <pose>0 0 0.735 0 0 0</pose>
+        <geometry><cylinder><radius>0.012</radius><length>1.23</length></cylinder></geometry>
+        <material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="arm">
+        <pose>-0.375 0 1.36 0 0 0</pose>
+        <geometry><box><size>0.75 0.02 0.02</size></box></geometry>
+        <material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="plate">
+        <pose>-0.75 0 1.38 0 0 0</pose>
+        <geometry><box><size>0.9 0.6 0.02</size></box></geometry>
+        <material><ambient>0.85 0.1 0.1 1</ambient><diffuse>0.85 0.1 0.1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_0">
+        <pose>-0.995 0.21 1.395 0 0 0</pose>
+        <geometry><box><size>0.28 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_1">
+        <pose>-1.1 0.14 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_2">
+        <pose>-0.82 0.14 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_3">
+        <pose>-1.1 0.07 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_4">
+        <pose>-0.82 0.07 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_5">
+        <pose>-0.995 0 1.395 0 0 0</pose>
+        <geometry><box><size>0.28 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_6">
+        <pose>-1.1 -0.07 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_7">
+        <pose>-0.96 -0.07 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_8">
+        <pose>-1.1 -0.14 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_9">
+        <pose>-0.89 -0.14 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_10">
+        <pose>-1.1 -0.21 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_11">
+        <pose>-0.82 -0.21 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_12">
+        <pose>-0.54 0.21 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_13">
+        <pose>-0.575 0.14 1.395 0 0 0</pose>
+        <geometry><box><size>0.14 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_14">
+        <pose>-0.54 0.07 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_15">
+        <pose>-0.54 0 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_16">
+        <pose>-0.54 -0.07 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_17">
+        <pose>-0.54 -0.14 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_18">
+        <pose>-0.54 -0.21 1.395 0 0 0</pose>
+        <geometry><box><size>0.21 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      </link>
+    </model>
+    <model name="tag_robot2">
+      <static>false</static>
+      <pose>2 6 0 0 0 0</pose>
+      <link name="link">
+        <gravity>false</gravity>
+        <inertial><mass>1</mass><inertia><ixx>0.1</ixx><iyy>0.1</iyy><izz>0.1</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia></inertial>
+      <visual name="disc">
+        <pose>0 0 0.009 0 0 0</pose>
+        <geometry><cylinder><radius>0.36</radius><length>0.006</length></cylinder></geometry>
+        <material><ambient>0.45 0.15 0.75 1</ambient><diffuse>0.45 0.15 0.75 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="mast">
+        <pose>0 0 0.735 0 0 0</pose>
+        <geometry><cylinder><radius>0.012</radius><length>1.23</length></cylinder></geometry>
+        <material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="arm">
+        <pose>-0.375 0 1.36 0 0 0</pose>
+        <geometry><box><size>0.75 0.02 0.02</size></box></geometry>
+        <material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="plate">
+        <pose>-0.75 0 1.38 0 0 0</pose>
+        <geometry><box><size>0.9 0.6 0.02</size></box></geometry>
+        <material><ambient>0.45 0.15 0.75 1</ambient><diffuse>0.45 0.15 0.75 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_0">
+        <pose>-0.995 0.21 1.395 0 0 0</pose>
+        <geometry><box><size>0.28 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_1">
+        <pose>-1.1 0.14 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_2">
+        <pose>-0.82 0.14 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_3">
+        <pose>-1.1 0.07 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_4">
+        <pose>-0.82 0.07 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_5">
+        <pose>-0.995 0 1.395 0 0 0</pose>
+        <geometry><box><size>0.28 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_6">
+        <pose>-1.1 -0.07 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_7">
+        <pose>-0.96 -0.07 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_8">
+        <pose>-1.1 -0.14 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_9">
+        <pose>-0.89 -0.14 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_10">
+        <pose>-1.1 -0.21 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_11">
+        <pose>-0.82 -0.21 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_12">
+        <pose>-0.54 0.21 1.395 0 0 0</pose>
+        <geometry><box><size>0.21 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_13">
+        <pose>-0.68 0.14 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_14">
+        <pose>-0.4 0.14 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_15">
+        <pose>-0.4 0.07 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_16">
+        <pose>-0.47 0 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_17">
+        <pose>-0.54 -0.07 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_18">
+        <pose>-0.61 -0.14 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_19">
+        <pose>-0.54 -0.21 1.395 0 0 0</pose>
+        <geometry><box><size>0.35 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      </link>
+    </model>
+    <model name="tag_robot3">
+      <static>false</static>
+      <pose>12 9 0 0 0 0</pose>
+      <link name="link">
+        <gravity>false</gravity>
+        <inertial><mass>1</mass><inertia><ixx>0.1</ixx><iyy>0.1</iyy><izz>0.1</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia></inertial>
+      <visual name="disc">
+        <pose>0 0 0.009 0 0 0</pose>
+        <geometry><cylinder><radius>0.36</radius><length>0.006</length></cylinder></geometry>
+        <material><ambient>0.95 0.1 0.65 1</ambient><diffuse>0.95 0.1 0.65 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="mast">
+        <pose>0 0 0.735 0 0 0</pose>
+        <geometry><cylinder><radius>0.012</radius><length>1.23</length></cylinder></geometry>
+        <material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="arm">
+        <pose>0.375 0 1.36 0 0 0</pose>
+        <geometry><box><size>0.75 0.02 0.02</size></box></geometry>
+        <material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="plate">
+        <pose>0.75 0 1.38 0 0 0</pose>
+        <geometry><box><size>0.9 0.6 0.02</size></box></geometry>
+        <material><ambient>0.95 0.1 0.65 1</ambient><diffuse>0.95 0.1 0.65 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_0">
+        <pose>0.505 0.21 1.395 0 0 0</pose>
+        <geometry><box><size>0.28 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_1">
+        <pose>0.4 0.14 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_2">
+        <pose>0.68 0.14 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_3">
+        <pose>0.4 0.07 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_4">
+        <pose>0.68 0.07 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_5">
+        <pose>0.505 0 1.395 0 0 0</pose>
+        <geometry><box><size>0.28 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_6">
+        <pose>0.4 -0.07 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_7">
+        <pose>0.54 -0.07 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_8">
+        <pose>0.4 -0.14 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_9">
+        <pose>0.61 -0.14 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_10">
+        <pose>0.4 -0.21 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_11">
+        <pose>0.68 -0.21 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_12">
+        <pose>0.96 0.21 1.395 0 0 0</pose>
+        <geometry><box><size>0.21 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_13">
+        <pose>0.82 0.14 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_14">
+        <pose>1.1 0.14 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_15">
+        <pose>1.1 0.07 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_16">
+        <pose>0.995 0 1.395 0 0 0</pose>
+        <geometry><box><size>0.14 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_17">
+        <pose>1.1 -0.07 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_18">
+        <pose>0.82 -0.14 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_19">
+        <pose>1.1 -0.14 1.395 0 0 0</pose>
+        <geometry><box><size>0.07 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_20">
+        <pose>0.96 -0.21 1.395 0 0 0</pose>
+        <geometry><box><size>0.21 0.07 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      </link>
+    </model>
+
+    <!-- Pallet labels (follow the pallets, fixed orientation) -->
+    <model name="label_full">
+      <static>false</static>
+      <pose>3.7 4 0 0 0 0</pose>
+      <link name="link">
+        <gravity>false</gravity>
+        <inertial><mass>1</mass><inertia><ixx>0.1</ixx><iyy>0.1</iyy><izz>0.1</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia></inertial>
+      <visual name="mast">
+        <pose>0 0 0.55 0 0 0</pose>
+        <geometry><cylinder><radius>0.012</radius><length>1.1</length></cylinder></geometry>
+        <material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="plate">
+        <pose>0 0 1.1 0 0 0</pose>
+        <geometry><box><size>1.63 0.6 0.02</size></box></geometry>
+        <material><ambient>0.62 0.4 0.04 1</ambient><diffuse>0.62 0.4 0.04 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_0">
+        <pose>-0.54 0.18 1.115 0 0 0</pose>
+        <geometry><box><size>0.3 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_1">
+        <pose>-0.66 0.12 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_2">
+        <pose>-0.66 0.06 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_3">
+        <pose>-0.57 0 1.115 0 0 0</pose>
+        <geometry><box><size>0.24 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_4">
+        <pose>-0.66 -0.06 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_5">
+        <pose>-0.66 -0.12 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_6">
+        <pose>-0.66 -0.18 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_7">
+        <pose>-0.3 0.18 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_8">
+        <pose>-0.06 0.18 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_9">
+        <pose>-0.3 0.12 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_10">
+        <pose>-0.06 0.12 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_11">
+        <pose>-0.3 0.06 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_12">
+        <pose>-0.06 0.06 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_13">
+        <pose>-0.3 0 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_14">
+        <pose>-0.06 0 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_15">
+        <pose>-0.3 -0.06 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_16">
+        <pose>-0.06 -0.06 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_17">
+        <pose>-0.3 -0.12 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_18">
+        <pose>-0.06 -0.12 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_19">
+        <pose>-0.18 -0.18 1.115 0 0 0</pose>
+        <geometry><box><size>0.18 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_20">
+        <pose>0.06 0.18 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_21">
+        <pose>0.06 0.12 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_22">
+        <pose>0.06 0.06 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_23">
+        <pose>0.06 0 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_24">
+        <pose>0.06 -0.06 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_25">
+        <pose>0.06 -0.12 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_26">
+        <pose>0.18 -0.18 1.115 0 0 0</pose>
+        <geometry><box><size>0.3 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_27">
+        <pose>0.42 0.18 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_28">
+        <pose>0.42 0.12 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_29">
+        <pose>0.42 0.06 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_30">
+        <pose>0.42 0 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_31">
+        <pose>0.42 -0.06 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_32">
+        <pose>0.42 -0.12 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_33">
+        <pose>0.54 -0.18 1.115 0 0 0</pose>
+        <geometry><box><size>0.3 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      </link>
+    </model>
+    <model name="label_empty">
+      <static>false</static>
+      <pose>11.2 7.4 0 0 0 0</pose>
+      <link name="link">
+        <gravity>false</gravity>
+        <inertial><mass>1</mass><inertia><ixx>0.1</ixx><iyy>0.1</iyy><izz>0.1</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia></inertial>
+      <visual name="mast">
+        <pose>0 0 0.55 0 0 0</pose>
+        <geometry><cylinder><radius>0.012</radius><length>1.1</length></cylinder></geometry>
+        <material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="plate">
+        <pose>0 0 1.1 0 0 0</pose>
+        <geometry><box><size>1.99 0.6 0.02</size></box></geometry>
+        <material><ambient>0.2 0.3 0.5 1</ambient><diffuse>0.2 0.3 0.5 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_0">
+        <pose>-0.72 0.18 1.115 0 0 0</pose>
+        <geometry><box><size>0.3 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_1">
+        <pose>-0.84 0.12 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_2">
+        <pose>-0.84 0.06 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_3">
+        <pose>-0.75 0 1.115 0 0 0</pose>
+        <geometry><box><size>0.24 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_4">
+        <pose>-0.84 -0.06 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_5">
+        <pose>-0.84 -0.12 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_6">
+        <pose>-0.72 -0.18 1.115 0 0 0</pose>
+        <geometry><box><size>0.3 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_7">
+        <pose>-0.48 0.18 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_8">
+        <pose>-0.24 0.18 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_9">
+        <pose>-0.45 0.12 1.115 0 0 0</pose>
+        <geometry><box><size>0.12 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_10">
+        <pose>-0.27 0.12 1.115 0 0 0</pose>
+        <geometry><box><size>0.12 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_11">
+        <pose>-0.48 0.06 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_12">
+        <pose>-0.36 0.06 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_13">
+        <pose>-0.24 0.06 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_14">
+        <pose>-0.48 0 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_15">
+        <pose>-0.36 0 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_16">
+        <pose>-0.24 0 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_17">
+        <pose>-0.48 -0.06 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_18">
+        <pose>-0.24 -0.06 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_19">
+        <pose>-0.48 -0.12 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_20">
+        <pose>-0.24 -0.12 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_21">
+        <pose>-0.48 -0.18 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_22">
+        <pose>-0.24 -0.18 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_23">
+        <pose>-0.03 0.18 1.115 0 0 0</pose>
+        <geometry><box><size>0.24 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_24">
+        <pose>-0.12 0.12 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_25">
+        <pose>0.12 0.12 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_26">
+        <pose>-0.12 0.06 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_27">
+        <pose>0.12 0.06 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_28">
+        <pose>-0.03 0 1.115 0 0 0</pose>
+        <geometry><box><size>0.24 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_29">
+        <pose>-0.12 -0.06 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_30">
+        <pose>-0.12 -0.12 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_31">
+        <pose>-0.12 -0.18 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_32">
+        <pose>0.36 0.18 1.115 0 0 0</pose>
+        <geometry><box><size>0.3 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_33">
+        <pose>0.36 0.12 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_34">
+        <pose>0.36 0.06 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_35">
+        <pose>0.36 0 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_36">
+        <pose>0.36 -0.06 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_37">
+        <pose>0.36 -0.12 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_38">
+        <pose>0.36 -0.18 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_39">
+        <pose>0.6 0.18 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_40">
+        <pose>0.84 0.18 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_41">
+        <pose>0.6 0.12 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_42">
+        <pose>0.84 0.12 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_43">
+        <pose>0.66 0.06 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_44">
+        <pose>0.78 0.06 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_45">
+        <pose>0.72 0 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_46">
+        <pose>0.72 -0.06 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_47">
+        <pose>0.72 -0.12 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_48">
+        <pose>0.72 -0.18 1.115 0 0 0</pose>
+        <geometry><box><size>0.06 0.06 0.01</size></box></geometry>
+        <material><ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      </link>
+    </model>
+
+    <!-- Painted zone names -->
+    <model name="text_packing">
+      <static>true</static>
+      <pose>0 0 0 0 0 0</pose>
+      <link name="link">
+      <visual name="t_0">
+        <pose>0.335 1.54 0.006 0 0 0</pose>
+        <geometry><box><size>0.36 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_1">
+        <pose>0.2 1.45 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_2">
+        <pose>0.56 1.45 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_3">
+        <pose>0.2 1.36 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_4">
+        <pose>0.56 1.36 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_5">
+        <pose>0.335 1.27 0.006 0 0 0</pose>
+        <geometry><box><size>0.36 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_6">
+        <pose>0.2 1.18 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_7">
+        <pose>0.2 1.09 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_8">
+        <pose>0.2 1 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_9">
+        <pose>0.92 1.54 0.006 0 0 0</pose>
+        <geometry><box><size>0.27 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_10">
+        <pose>0.74 1.45 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_11">
+        <pose>1.1 1.45 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_12">
+        <pose>0.74 1.36 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_13">
+        <pose>1.1 1.36 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_14">
+        <pose>0.92 1.27 0.006 0 0 0</pose>
+        <geometry><box><size>0.45 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_15">
+        <pose>0.74 1.18 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_16">
+        <pose>1.1 1.18 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_17">
+        <pose>0.74 1.09 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_18">
+        <pose>1.1 1.09 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_19">
+        <pose>0.74 1 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_20">
+        <pose>1.1 1 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_21">
+        <pose>1.46 1.54 0.006 0 0 0</pose>
+        <geometry><box><size>0.27 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_22">
+        <pose>1.28 1.45 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_23">
+        <pose>1.64 1.45 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_24">
+        <pose>1.28 1.36 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_25">
+        <pose>1.28 1.27 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_26">
+        <pose>1.28 1.18 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_27">
+        <pose>1.28 1.09 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_28">
+        <pose>1.64 1.09 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_29">
+        <pose>1.46 1 0.006 0 0 0</pose>
+        <geometry><box><size>0.27 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_30">
+        <pose>1.82 1.54 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_31">
+        <pose>2.18 1.54 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_32">
+        <pose>1.82 1.45 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_33">
+        <pose>2.09 1.45 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_34">
+        <pose>1.82 1.36 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_35">
+        <pose>2 1.36 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_36">
+        <pose>1.865 1.27 0.006 0 0 0</pose>
+        <geometry><box><size>0.18 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_37">
+        <pose>1.82 1.18 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_38">
+        <pose>2 1.18 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_39">
+        <pose>1.82 1.09 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_40">
+        <pose>2.09 1.09 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_41">
+        <pose>1.82 1 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_42">
+        <pose>2.18 1 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_43">
+        <pose>2.54 1.54 0.006 0 0 0</pose>
+        <geometry><box><size>0.27 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_44">
+        <pose>2.54 1.45 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_45">
+        <pose>2.54 1.36 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_46">
+        <pose>2.54 1.27 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_47">
+        <pose>2.54 1.18 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_48">
+        <pose>2.54 1.09 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_49">
+        <pose>2.54 1 0.006 0 0 0</pose>
+        <geometry><box><size>0.27 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_50">
+        <pose>2.9 1.54 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_51">
+        <pose>3.26 1.54 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_52">
+        <pose>2.945 1.45 0.006 0 0 0</pose>
+        <geometry><box><size>0.18 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_53">
+        <pose>3.26 1.45 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_54">
+        <pose>2.9 1.36 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_55">
+        <pose>3.08 1.36 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_56">
+        <pose>3.26 1.36 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_57">
+        <pose>2.9 1.27 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_58">
+        <pose>3.215 1.27 0.006 0 0 0</pose>
+        <geometry><box><size>0.18 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_59">
+        <pose>2.9 1.18 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_60">
+        <pose>3.26 1.18 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_61">
+        <pose>2.9 1.09 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_62">
+        <pose>3.26 1.09 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_63">
+        <pose>2.9 1 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_64">
+        <pose>3.26 1 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_65">
+        <pose>3.62 1.54 0.006 0 0 0</pose>
+        <geometry><box><size>0.27 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_66">
+        <pose>3.44 1.45 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_67">
+        <pose>3.8 1.45 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_68">
+        <pose>3.44 1.36 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_69">
+        <pose>3.44 1.27 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_70">
+        <pose>3.71 1.27 0.006 0 0 0</pose>
+        <geometry><box><size>0.27 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_71">
+        <pose>3.44 1.18 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_72">
+        <pose>3.8 1.18 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_73">
+        <pose>3.44 1.09 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_74">
+        <pose>3.8 1.09 0.006 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_75">
+        <pose>3.62 1 0.006 0 0 0</pose>
+        <geometry><box><size>0.27 0.09 0.004</size></box></geometry>
+        <material><ambient>0.05 0.2 0.6 1</ambient><diffuse>0.05 0.2 0.6 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      </link>
+    </model>
+    <model name="text_shipping">
+      <static>true</static>
+      <pose>0 0 0 0 0 0</pose>
+      <link name="link">
+      <visual name="t_0">
+        <pose>10.36 1.51 0.006 0 0 0</pose>
+        <geometry><box><size>0.32 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_1">
+        <pose>10.16 1.43 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_2">
+        <pose>10.16 1.35 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_3">
+        <pose>10.32 1.27 0.006 0 0 0</pose>
+        <geometry><box><size>0.24 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_4">
+        <pose>10.48 1.19 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_5">
+        <pose>10.48 1.11 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_6">
+        <pose>10.28 1.03 0.006 0 0 0</pose>
+        <geometry><box><size>0.32 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_7">
+        <pose>10.64 1.51 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_8">
+        <pose>10.96 1.51 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_9">
+        <pose>10.64 1.43 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_10">
+        <pose>10.96 1.43 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_11">
+        <pose>10.64 1.35 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_12">
+        <pose>10.96 1.35 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_13">
+        <pose>10.8 1.27 0.006 0 0 0</pose>
+        <geometry><box><size>0.4 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_14">
+        <pose>10.64 1.19 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_15">
+        <pose>10.96 1.19 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_16">
+        <pose>10.64 1.11 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_17">
+        <pose>10.96 1.11 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_18">
+        <pose>10.64 1.03 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_19">
+        <pose>10.96 1.03 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_20">
+        <pose>11.28 1.51 0.006 0 0 0</pose>
+        <geometry><box><size>0.24 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_21">
+        <pose>11.28 1.43 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_22">
+        <pose>11.28 1.35 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_23">
+        <pose>11.28 1.27 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_24">
+        <pose>11.28 1.19 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_25">
+        <pose>11.28 1.11 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_26">
+        <pose>11.28 1.03 0.006 0 0 0</pose>
+        <geometry><box><size>0.24 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_27">
+        <pose>11.72 1.51 0.006 0 0 0</pose>
+        <geometry><box><size>0.32 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_28">
+        <pose>11.6 1.43 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_29">
+        <pose>11.92 1.43 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_30">
+        <pose>11.6 1.35 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_31">
+        <pose>11.92 1.35 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_32">
+        <pose>11.72 1.27 0.006 0 0 0</pose>
+        <geometry><box><size>0.32 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_33">
+        <pose>11.6 1.19 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_34">
+        <pose>11.6 1.11 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_35">
+        <pose>11.6 1.03 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_36">
+        <pose>12.2 1.51 0.006 0 0 0</pose>
+        <geometry><box><size>0.32 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_37">
+        <pose>12.08 1.43 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_38">
+        <pose>12.4 1.43 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_39">
+        <pose>12.08 1.35 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_40">
+        <pose>12.4 1.35 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_41">
+        <pose>12.2 1.27 0.006 0 0 0</pose>
+        <geometry><box><size>0.32 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_42">
+        <pose>12.08 1.19 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_43">
+        <pose>12.08 1.11 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_44">
+        <pose>12.08 1.03 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_45">
+        <pose>12.72 1.51 0.006 0 0 0</pose>
+        <geometry><box><size>0.24 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_46">
+        <pose>12.72 1.43 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_47">
+        <pose>12.72 1.35 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_48">
+        <pose>12.72 1.27 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_49">
+        <pose>12.72 1.19 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_50">
+        <pose>12.72 1.11 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_51">
+        <pose>12.72 1.03 0.006 0 0 0</pose>
+        <geometry><box><size>0.24 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_52">
+        <pose>13.04 1.51 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_53">
+        <pose>13.36 1.51 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_54">
+        <pose>13.08 1.43 0.006 0 0 0</pose>
+        <geometry><box><size>0.16 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_55">
+        <pose>13.36 1.43 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_56">
+        <pose>13.04 1.35 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_57">
+        <pose>13.2 1.35 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_58">
+        <pose>13.36 1.35 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_59">
+        <pose>13.04 1.27 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_60">
+        <pose>13.32 1.27 0.006 0 0 0</pose>
+        <geometry><box><size>0.16 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_61">
+        <pose>13.04 1.19 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_62">
+        <pose>13.36 1.19 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_63">
+        <pose>13.04 1.11 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_64">
+        <pose>13.36 1.11 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_65">
+        <pose>13.04 1.03 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_66">
+        <pose>13.36 1.03 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_67">
+        <pose>13.68 1.51 0.006 0 0 0</pose>
+        <geometry><box><size>0.24 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_68">
+        <pose>13.52 1.43 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_69">
+        <pose>13.84 1.43 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_70">
+        <pose>13.52 1.35 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_71">
+        <pose>13.52 1.27 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_72">
+        <pose>13.76 1.27 0.006 0 0 0</pose>
+        <geometry><box><size>0.24 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_73">
+        <pose>13.52 1.19 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_74">
+        <pose>13.84 1.19 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_75">
+        <pose>13.52 1.11 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_76">
+        <pose>13.84 1.11 0.006 0 0 0</pose>
+        <geometry><box><size>0.08 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_77">
+        <pose>13.68 1.03 0.006 0 0 0</pose>
+        <geometry><box><size>0.24 0.08 0.004</size></box></geometry>
+        <material><ambient>0.05 0.4 0.12 1</ambient><diffuse>0.05 0.4 0.12 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      </link>
+    </model>
+    <model name="text_storage">
+      <static>true</static>
+      <pose>0 0 0 0 0 0</pose>
+      <link name="link">
+      <visual name="t_0">
+        <pose>10.3125 10.755 0.006 0 0 0</pose>
+        <geometry><box><size>0.34 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_1">
+        <pose>10.1 10.67 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_2">
+        <pose>10.1 10.585 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_3">
+        <pose>10.27 10.5 0.006 0 0 0</pose>
+        <geometry><box><size>0.255 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_4">
+        <pose>10.44 10.415 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_5">
+        <pose>10.44 10.33 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_6">
+        <pose>10.2275 10.245 0.006 0 0 0</pose>
+        <geometry><box><size>0.34 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_7">
+        <pose>10.78 10.755 0.006 0 0 0</pose>
+        <geometry><box><size>0.425 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_8">
+        <pose>10.78 10.67 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_9">
+        <pose>10.78 10.585 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_10">
+        <pose>10.78 10.5 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_11">
+        <pose>10.78 10.415 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_12">
+        <pose>10.78 10.33 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_13">
+        <pose>10.78 10.245 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_14">
+        <pose>11.29 10.755 0.006 0 0 0</pose>
+        <geometry><box><size>0.255 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_15">
+        <pose>11.12 10.67 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_16">
+        <pose>11.46 10.67 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_17">
+        <pose>11.12 10.585 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_18">
+        <pose>11.46 10.585 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_19">
+        <pose>11.12 10.5 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_20">
+        <pose>11.46 10.5 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_21">
+        <pose>11.12 10.415 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_22">
+        <pose>11.46 10.415 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_23">
+        <pose>11.12 10.33 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_24">
+        <pose>11.46 10.33 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_25">
+        <pose>11.29 10.245 0.006 0 0 0</pose>
+        <geometry><box><size>0.255 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_26">
+        <pose>11.7575 10.755 0.006 0 0 0</pose>
+        <geometry><box><size>0.34 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_27">
+        <pose>11.63 10.67 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_28">
+        <pose>11.97 10.67 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_29">
+        <pose>11.63 10.585 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_30">
+        <pose>11.97 10.585 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_31">
+        <pose>11.7575 10.5 0.006 0 0 0</pose>
+        <geometry><box><size>0.34 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_32">
+        <pose>11.63 10.415 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_33">
+        <pose>11.8 10.415 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_34">
+        <pose>11.63 10.33 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_35">
+        <pose>11.885 10.33 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_36">
+        <pose>11.63 10.245 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_37">
+        <pose>11.97 10.245 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_38">
+        <pose>12.31 10.755 0.006 0 0 0</pose>
+        <geometry><box><size>0.255 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_39">
+        <pose>12.14 10.67 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_40">
+        <pose>12.48 10.67 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_41">
+        <pose>12.14 10.585 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_42">
+        <pose>12.48 10.585 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_43">
+        <pose>12.31 10.5 0.006 0 0 0</pose>
+        <geometry><box><size>0.425 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_44">
+        <pose>12.14 10.415 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_45">
+        <pose>12.48 10.415 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_46">
+        <pose>12.14 10.33 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_47">
+        <pose>12.48 10.33 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_48">
+        <pose>12.14 10.245 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_49">
+        <pose>12.48 10.245 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_50">
+        <pose>12.82 10.755 0.006 0 0 0</pose>
+        <geometry><box><size>0.255 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_51">
+        <pose>12.65 10.67 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_52">
+        <pose>12.99 10.67 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_53">
+        <pose>12.65 10.585 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_54">
+        <pose>12.65 10.5 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_55">
+        <pose>12.905 10.5 0.006 0 0 0</pose>
+        <geometry><box><size>0.255 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_56">
+        <pose>12.65 10.415 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_57">
+        <pose>12.99 10.415 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_58">
+        <pose>12.65 10.33 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_59">
+        <pose>12.99 10.33 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_60">
+        <pose>12.82 10.245 0.006 0 0 0</pose>
+        <geometry><box><size>0.255 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_61">
+        <pose>13.33 10.755 0.006 0 0 0</pose>
+        <geometry><box><size>0.425 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_62">
+        <pose>13.16 10.67 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_63">
+        <pose>13.16 10.585 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_64">
+        <pose>13.2875 10.5 0.006 0 0 0</pose>
+        <geometry><box><size>0.34 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_65">
+        <pose>13.16 10.415 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_66">
+        <pose>13.16 10.33 0.006 0 0 0</pose>
+        <geometry><box><size>0.085 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      <visual name="t_67">
+        <pose>13.33 10.245 0.006 0 0 0</pose>
+        <geometry><box><size>0.425 0.085 0.004</size></box></geometry>
+        <material><ambient>0.65 0.3 0.02 1</ambient><diffuse>0.65 0.3 0.02 1</diffuse><specular>0.05 0.05 0.05 1</specular></material>
+      </visual>
+      </link>
+    </model>
+
+    <!-- The two TRANSPORTED pallets. Initial poses equal the poses pallet_transport_node
+         computes at t = 0, so nothing jumps when the node starts.
+           pallet_full  : at the R1/R2 team centre (2, 4), long axis along the R1 -> R2 line (world Y)
+           pallet_empty : 0.80 m ahead of R3 (R3 at (12, 9) heading west), long axis across -->
+    <include>
+      <name>pallet_full</name>
+      <uri>model://full_pallet</uri>
+      <pose>2 4 0.008 0 0 1.5708</pose>
+    </include>
+    <include>
+      <name>pallet_empty</name>
+      <uri>model://empty_pallet</uri>
+      <pose>11.2 9 0.008 0 0 -1.5708</pose>
+    </include>
 
   </world>
 </sdf>

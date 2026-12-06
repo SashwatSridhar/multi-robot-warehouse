@@ -1,0 +1,87 @@
+# Parameters for the warehouse demo. Loaded by warehouse_demo.launch.py.
+#
+# * The /** block applies to every node that loads this file.
+#   robotN_odom_origin is the SINGLE source of truth for where each robot is
+#   spawned AND for converting its local odometry (which starts at 0, 0)
+#   into world coordinates. The launch file reads these three lines to spawn
+#   the robots, so they cannot disagree with the controller.
+# * Floating point parameters MUST be written with a decimal point (2.0, not 2).
+
+/**:
+  ros__parameters:
+    use_sim_time: true
+    robot1_odom_origin: [2.0, 2.0, 0.0]          # [x, y, yaw]  R1 starts west of the pickup pallet
+    robot2_odom_origin: [2.0, 6.0, 0.0]          # R2 starts on the other side of it
+    robot3_odom_origin: [12.0, 9.0, 3.14159]     # R3 starts in the replenishment zone, facing west
+
+warehouse_controller:
+  ros__parameters:
+    # ---- loop and safety ----
+    control_rate_hz: 20.0
+    odom_timeout: 1.5            # [s] on the node clock (= simulation time) before a stop
+    odom_wall_timeout: 10.0      # [s] wall-clock backstop (e.g. /clock missing)
+    log_period: 1.0              # [s] status line period
+    settle_time: 1.0             # [s] robots at rest before the mission summary
+
+    # ---- differential-drive limits ----
+    v_max: 0.5
+    omega_max: 1.5
+    k_theta: 2.0
+    u_deadband: 0.02
+    a_lin: 0.6
+    a_brake: 1.5
+    a_ang: 3.0
+
+    # ---- R1 / R2 cooperative transport ----
+    d_desired: 2.0
+    formation_axis_yaw: 1.5707963        # R1 -> R2 axis (pi/2: R2 is +y of R1)
+    team_goal: [12.0, 4.0]               # shipping centre -> R1 [12, 3], R2 [12, 5]
+    k_c: 0.6
+    k_f: 0.8
+    v_team_max: 0.35
+    v_form_max: 0.30
+    form_slowdown_ref: 0.8
+    team_tol_center: 0.10
+    team_tol_form: 0.12
+
+    # ---- R3 empty-pallet route ----
+    r3_goal: [2.0, 4.0]
+    r3_use_waypoints: true
+    r3_waypoints: [3.0, 9.0]             # flat list x1, y1, x2, y2, ...
+    waypoint_tol: 0.50
+    r3_v_cruise: 0.45
+    r3_k_goal: 0.8
+    r3_goal_tol: 0.12
+    packing_clear_x: 4.5                 # R3 final approach waits until R1.x and R2.x exceed this
+
+    # ---- collision-avoidance safety layer (centre-to-centre distances) ----
+    d_hard: 1.1
+    d_slow: 2.0
+    d_avoid: 2.8
+    v_avoid_max: 1.0
+    swirl_gain: 0.5
+    release_factor: 2.5
+
+    # ---- reporting ----
+    collision_clearance: 0.7             # [m] a centre distance below this counts as a collision
+
+pallet_transport:
+  ros__parameters:
+    backend: gz                          # gz | ros   (the launch argument pallet_backend overrides this)
+    world_name: warehouse
+    rate_hz: 30.0
+    pallet_z: 0.008                      # [m] pallet origin height (floor paint is 6 mm thick)
+    full_entity: pallet_full             # model names in worlds/warehouse.sdf
+    empty_entity: pallet_empty
+    full_delivery_target: [12.0, 4.0]    # pallet follows the R1/R2 centre; delivered when it rests here
+    full_delivery_tol: 0.30
+    empty_delivery_target: [2.0, 4.0]    # R3 reference point (R3 pushes the pallet 0.95 m ahead of it)
+    empty_delivery_tol: 0.30
+    empty_offset: [0.80, 0.0]            # [m] pallet centre ahead of R3's wheel axle (odom origin): robot front ~0.26 m + 0.14 m gap + 0.40 m half pallet
+    empty_yaw_offset: 1.5707963          # pallet long axis across R3's heading
+    full_yaw_offset: 0.0                 # full pallet long axis ALONG the R1 -> R2 line (robots at its short ends)
+    markers: true                        # cosmetic robot flags + pallet name boards (models tag_robotN, label_*)
+    full_label_offset: [1.7, 0.0]        # [m] name board position, carrier frame (forward, left)
+    empty_label_offset: [0.0, 1.6]
+    settle_time: 1.0                     # [s] carrier must be at rest this long to count as delivered
+    settle_dist: 0.03                    # [m] "at rest" = moved less than this during settle_time

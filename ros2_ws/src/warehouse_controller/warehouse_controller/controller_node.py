@@ -87,6 +87,13 @@ ASSUMPTIONS THAT DEPEND ON YOUR GAZEBO MODEL (see also notes in the reply)
   * cmd_vel.linear.x is forward speed, cmd_vel.angular.z is yaw rate (rad/s).
   * Robot footprint is roughly 0.7 m x 0.45 m (circumscribed radius ~0.42 m).
     If your model is larger, increase d_hard / d_slow / d_avoid.
+  * Odometry freshness is judged on the node clock. With use_sim_time:=true
+    (the launch file does this) that is SIMULATION time, so a Gazebo / bridge
+    / WSL2 hiccup that freezes /clock and /robotN/odom together is not
+    mistaken for a dead sensor. A separate wall-clock guard
+    (odom_wall_timeout) still catches the case where /clock itself is missing.
+  * The control loop runs on a wall-clock timer so it keeps publishing even
+    while simulation time is frozen.
 """
 
 import math
@@ -96,6 +103,7 @@ import time
 import numpy as np
 
 import rclpy
+from rclpy.clock import Clock, ClockType
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
 from rclpy.signals import SignalHandlerOptions
@@ -150,7 +158,8 @@ class WarehouseController(Node):
 
         # Loop and safety
         self.rate_hz = p('control_rate_hz', 20.0)
-        self.odom_timeout = p('odom_timeout', 1.0)          # [s]
+        self.odom_timeout = p('odom_timeout', 1.5)          # [s] node clock (sim time)
+        self.odom_wall_timeout = p('odom_wall_timeout', 10.0)  # [s] wall-clock backstop
         self.log_period = p('log_period', 1.0)              # [s]
 
         # Differential-drive limits (robot hard limits)
@@ -198,6 +207,10 @@ class WarehouseController(Node):
         # error grows beyond release_factor * tolerance.
         self.release_factor = p('release_factor', 2.5)
 
+        # Mission bookkeeping
+        self.collision_clearance = p('collision_clearance', 0.7)  # [m] centre distance
+        self.settle_time = p('settle_time', 1.0)            # [s] at rest before the summary
+
         # Optional odom-frame -> world-frame offsets [x, y, yaw]
         self.odom_origin = [
             self._vec3(p('robot1_odom_origin', [0.0, 0.0, 0.0]), 'robot1_odom_origin'),
@@ -215,7 +228,8 @@ class WarehouseController(Node):
         # STATE
         # ----------------------------------------------------
         self.states = [None, None, None]        # [x, y, theta] in world frame
-        self.stamps = [None, None, None]        # time of last odom [s]
+        self.stamps = [None, None, None]        # node-clock time of last odom [s]
+        self.wall_stamps = [None, None, None]   # monotonic wall time of last odom [s]
         self.last_cmd = [(0.0, 0.0)] * 3        # last published (v, omega)
 
         self.team_arrived = False
@@ -223,8 +237,19 @@ class WarehouseController(Node):
         self.r3_wp_index = 0
         self.r3_gate_open = False
         self.swirl_sign = 0.0                   # latched orbit direction (+1 / -1)
-        self.mission_done_logged = False
         self.shutdown_requested = False
+
+        # Mission bookkeeping (for the end-of-mission summary)
+        self.t_start = None                     # node-clock time of first valid tick
+        self.t_all_arrived = None               # node-clock time both groups were latched
+        self._settle_since = None
+        self.mission_complete = False           # terminal: robots held at zero velocity
+        self.min_clearance = float('inf')       # R3 centre -> R1-R2 segment [m]
+        self.min_d12 = float('inf')             # R1-R2 centre distance [m]
+        self.proximity_engaged = False          # R3 ever closer than d_slow
+        self.collision_flag = False             # any centre distance < collision_clearance
+        self.safety_stops = 0                   # stale-odometry stop episodes
+        self._stale_active = False
 
         # ----------------------------------------------------
         # ROS INTERFACES  (topic names are fixed by the project)
@@ -237,7 +262,10 @@ class WarehouseController(Node):
             self.cmd_pubs.append(
                 self.create_publisher(Twist, '/%s/cmd_vel' % name, 10))
 
-        self.timer = self.create_timer(self.dt, self.control_loop)
+        # Wall-clock timer: the loop keeps running (and keeps publishing the
+        # same commands) even if simulation time is momentarily frozen.
+        self.timer = self.create_timer(
+            self.dt, self.control_loop, clock=Clock(clock_type=ClockType.STEADY_TIME))
 
         self.get_logger().info(
             'Warehouse controller started: %.0f Hz, team goal %s, R3 goal %s, '
@@ -305,9 +333,18 @@ class WarehouseController(Node):
             wrap_angle(yaw + yaw0),
         ])
         self.stamps[idx] = self._now_sec()
+        self.wall_stamps[idx] = time.monotonic()
 
-    def _odometry_ok(self, now):
-        """True only if all three robots have fresh odometry."""
+    def _odometry_ok(self, now, wall_now):
+        """
+        True only if all three robots have fresh odometry.
+
+        Freshness is measured on the node clock (simulation time when
+        use_sim_time is true), so a freeze of Gazebo / the bridge that stops
+        /clock and odometry together is not reported as a dead sensor. The
+        wall-clock backstop catches a missing /clock. A stale episode is
+        reported once, and its recovery once (no repeated warning spam).
+        """
         missing = [self.ROBOT_NAMES[i] for i in range(3) if self.states[i] is None]
         if missing:
             self.get_logger().info(
@@ -315,14 +352,34 @@ class WarehouseController(Node):
                 throttle_duration_sec=2.0)
             return False
 
+        # Odometry that arrived before the first /clock message carries the
+        # stamp 0 while the node clock then jumps to the simulation time.
+        # Treat it as received "now" instead of reporting it as stale.
+        for i in range(3):
+            if self.stamps[i] <= 0.0 < now:
+                self.stamps[i] = now
+
         stale = [self.ROBOT_NAMES[i] for i in range(3)
-                 if now - self.stamps[i] > self.odom_timeout]
+                 if (now - self.stamps[i] > self.odom_timeout or
+                     wall_now - self.wall_stamps[i] > self.odom_wall_timeout)]
         if stale:
-            self.get_logger().warn(
-                'Stale odometry (> %.1f s) from: %s -> commanding stop'
-                % (self.odom_timeout, ', '.join(stale)),
-                throttle_duration_sec=2.0)
+            if not self._stale_active:
+                self._stale_active = True
+                self._stale_since = wall_now
+                self.safety_stops += 1
+                self.get_logger().warn(
+                    'Stale odometry (> %.1f s) from: %s -> commanding stop (safety stop #%d)'
+                    % (self.odom_timeout, ', '.join(stale), self.safety_stops))
+            else:
+                self.get_logger().warn(
+                    'Odometry still stale (%s) -> holding stop' % ', '.join(stale),
+                    throttle_duration_sec=5.0)
             return False
+
+        if self._stale_active:
+            self._stale_active = False
+            self.get_logger().info(
+                'Odometry recovered after %.1f s -> resuming' % (wall_now - self._stale_since))
         return True
 
     # ========================================================
@@ -564,9 +621,20 @@ class WarehouseController(Node):
         if self.shutdown_requested:
             return
 
-        if not self._odometry_ok(self._now_sec()):
+        # After MISSION COMPLETE the robots are held at zero velocity. This is
+        # terminal: no further control, no further status logging.
+        if self.mission_complete:
             self._publish_stop()
             return
+
+        now = self._now_sec()
+        if not self._odometry_ok(now, time.monotonic()):
+            self._publish_stop()
+            return
+
+        if self.t_start is None:
+            self.t_start = now
+            self.get_logger().info('Mission START (node clock t = %.1f s)' % now)
 
         q1, q2, q3 = (self.states[i][:2] for i in range(3))
         th1, th2, th3 = (self.states[i][2] for i in range(3))
@@ -578,14 +646,22 @@ class WarehouseController(Node):
         self._send(1, v2, w2)
         self._send(2, v3, w3)
 
-        # ---- logging (throttled) ----
+        # ---- bookkeeping for the final summary ----
         clearance = float(np.linalg.norm(q3 - self._closest_point_on_segment(q1, q2, q3)))
+        d12 = float(np.linalg.norm(q1 - q2))
+        self.min_clearance = min(self.min_clearance, clearance)
+        self.min_d12 = min(self.min_d12, d12)
+        if clearance < self.d_slow:
+            self.proximity_engaged = True
+        if clearance < self.collision_clearance or d12 < self.collision_clearance:
+            self.collision_flag = True
+
+        # ---- logging (throttled) ----
         self.get_logger().info(
             'team: center_err=%.2f form_err=%.2f d12=%.2f dx12=%.2f '
             'th1=%+.0f th2=%+.0f deg | R3: pos=(%.1f, %.1f) wp=%d goal_err=%.2f '
             'clearance=%.2f' % (
-                team['center_err'], team['form_err'],
-                float(np.linalg.norm(q1 - q2)), float(q1[0] - q2[0]),
+                team['center_err'], team['form_err'], d12, float(q1[0] - q2[0]),
                 math.degrees(th1), math.degrees(th2),
                 q3[0], q3[1], self.r3_wp_index,
                 float(np.linalg.norm(self.r3_goal - q3)), clearance),
@@ -597,9 +673,66 @@ class WarehouseController(Node):
                 % (clearance, team.get('brake', 1.0), brake3),
                 throttle_duration_sec=1.0)
 
-        if self.team_arrived and self.r3_arrived and not self.mission_done_logged:
-            self.mission_done_logged = True
-            self.get_logger().info('MISSION COMPLETE: all robots at goal, holding zero velocity.')
+        # ---- mission completion ----
+        if self.team_arrived and self.r3_arrived:
+            if self.t_all_arrived is None:
+                self.t_all_arrived = now
+            at_rest = all(abs(v) < 0.01 and abs(w) < 0.02 for v, w in self.last_cmd)
+            if not at_rest:
+                self._settle_since = None
+            elif self._settle_since is None:
+                self._settle_since = now
+            elif now - self._settle_since >= self.settle_time:
+                self._finish_mission()
+        else:
+            self.t_all_arrived = None
+            self._settle_since = None
+
+    def _finish_mission(self):
+        """Latch completion, hold the robots, print the one-time summary."""
+        self.mission_complete = True
+        self._publish_stop()
+        self.get_logger().info(
+            'MISSION COMPLETE: all robots at goal, holding zero velocity.')
+        self.get_logger().info(self._summary_text())
+
+    def _summary_text(self):
+        q1, q2, q3 = (self.states[i][:2] for i in range(3))
+        d12 = float(np.linalg.norm(q1 - q2))
+        form_err = float(np.linalg.norm((q1 - q2) - self.delta_star))
+        center_err = float(np.linalg.norm(self.team_goal - 0.5 * (q1 + q2)))
+        r3_err = float(np.linalg.norm(self.r3_goal - q3))
+        duration = (self.t_all_arrived - self.t_start
+                    if self.t_all_arrived is not None and self.t_start is not None
+                    else float('nan'))
+        success = self.team_arrived and self.r3_arrived and not self.collision_flag
+        yn = lambda flag: 'YES' if flag else 'no'   # noqa: E731
+        bar = '=' * 62
+        return '\n'.join([
+            '',
+            bar,
+            ' MISSION SUMMARY',
+            bar,
+            ' Result                   : %s' % ('SUCCESS' if success else 'FAILED'),
+            ' Duration (node clock)    : %.1f s' % duration,
+            ' R1 final position        : (%.2f, %.2f)' % (q1[0], q1[1]),
+            ' R2 final position        : (%.2f, %.2f)' % (q2[0], q2[1]),
+            ' R3 final position        : (%.2f, %.2f)' % (q3[0], q3[1]),
+            ' R1-R2 distance           : %.3f m   (target %.2f m)' % (d12, self.d_desired),
+            ' Formation error |e_rel|  : %.3f m   (tol %.2f m)' % (form_err, self.team_tol_form),
+            ' Team-center error        : %.3f m   (tol %.2f m, goal %s)' % (
+                center_err, self.team_tol_center, self.team_goal.tolist()),
+            ' R3 goal error            : %.3f m   (tol %.2f m, goal %s)' % (
+                r3_err, self.r3_goal_tol, self.r3_goal.tolist()),
+            ' Min R3-to-team clearance : %.2f m   (R3 centre to R1-R2 segment)' % self.min_clearance,
+            ' Min R1-R2 distance       : %.2f m' % self.min_d12,
+            ' Safety stops (odometry)  : %d' % self.safety_stops,
+            ' R3 proximity limiter     : %s   (clearance < %.1f m)' % (
+                yn(self.proximity_engaged), self.d_slow),
+            ' Collision threshold hit  : %s   (centre distance < %.2f m)' % (
+                yn(self.collision_flag), self.collision_clearance),
+            bar,
+        ])
 
     # ========================================================
     # SHUTDOWN
